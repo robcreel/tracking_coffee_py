@@ -1,14 +1,12 @@
 import pandas as pd
 import streamlit as st
-# from dotenv import load_dotenv
-# import os
+import plotly.express as px
+
 
 
 # from janitor import clean_names
 
 # Get and clean data
-# load_dotenv()
-# url = os.getenv("DATA_URL")
 url = st.secrets["data_url"]
 brew_df = pd.read_csv(url)
 # brew_df = brew_df.clean_names()  
@@ -27,24 +25,24 @@ brew_df["method"] = brew_df.brewer.case_when(caselist=[
     (pd.Series(True), "Other")
 ])
 
+
 # (Temporarily subset to records with nonempty date and time values)
-brew_df = brew_df.dropna(subset=["date", "time"])
+# brew_df = brew_df.dropna(subset=["date", "time"])
 
 # Produce year, month column ym to plot by
-    # Cast date to date type
 brew_df["date"] = pd.to_datetime(brew_df.date)
-    # Get year an month components
-brew_df['year'] = brew_df['date'].dt.year
-brew_df['month'] = brew_df['date'].dt.month
-    # Prepend single digit months with 0
-brew_df['month'] = brew_df.month.case_when(caselist=[
-    (brew_df.month.lt(10), "0" + brew_df.month.astype("str")),
-    (pd.Series(True), brew_df.month.astype("str"))
+brew_df["Timestamp"] = pd.to_datetime(brew_df.Timestamp)
+brew_df["ym"] = brew_df.date.case_when(caselist=[
+    (brew_df.date.notna(), brew_df.date.dt.to_period("M").dt.start_time),
+    (pd.Series(True), brew_df.Timestamp.dt.to_period("M").dt.start_time),
 ])
-    # Combine and revert to integer
-brew_df["ym"] = brew_df.year.astype("str") + brew_df.month.astype("str")
-brew_df["ym"] = brew_df.ym.astype("int32")
+
 
 brew_type_by_month_df = brew_df[["ym", "method"]].value_counts().to_frame("count").reset_index()
 
-st.bar_chart(brew_type_by_month_df, x = "ym", y="count", color="method")
+# Composition
+st.markdown("# Rob's Brews by Month")
+
+fig = px.bar(brew_type_by_month_df, x = "ym", y = "count", color = "method")
+event_data = st.plotly_chart(fig, on_select="rerun")
+
